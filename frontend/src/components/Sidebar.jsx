@@ -49,16 +49,16 @@ const Sidebar = () => {
   if (isConversationsLoading) return <SidebarSkeleton />;
 
   return (
-    <aside className="h-full w-20 lg:w-72 border-r border-base-300 flex flex-col transition-all duration-200">
+    <aside className={`h-full border-r border-base-300 flex flex-col transition-all duration-200 ${selectedConversation ? "hidden lg:flex" : "flex w-full"} lg:w-72`}>
       <div className="border-b border-base-300 w-full p-5">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
             <Users className="size-6" />
-            <span className="font-medium hidden lg:block">Chats</span>
+            <span className="font-medium">Chats</span>
           </div>
           <button 
             onClick={() => setIsGroupModalOpen(true)}
-            className="btn btn-circle btn-sm btn-ghost hidden lg:flex"
+            className="btn btn-circle btn-sm btn-ghost"
             title="Create Group"
           >
             <UsersRound size={18} />
@@ -66,7 +66,7 @@ const Sidebar = () => {
         </div>
         
         {/* Contact Discovery */}
-        <form onSubmit={handleAddContact} className="hidden lg:flex items-center gap-2 mb-3">
+        <form onSubmit={handleAddContact} className="flex items-center gap-2 mb-3">
           <input 
             type="email" 
             placeholder="Add user by email..." 
@@ -80,7 +80,7 @@ const Sidebar = () => {
         </form>
 
         {/* Online filter toggle */}
-        <div className="hidden lg:flex items-center gap-2">
+        <div className="flex items-center gap-2">
           <label className="cursor-pointer flex items-center gap-2">
             <input
               type="checkbox"
@@ -139,8 +139,8 @@ const Sidebar = () => {
                 )}
               </div>
 
-              {/* User info - only visible on larger screens */}
-              <div className="hidden lg:flex flex-col flex-1 text-left min-w-0">
+              {/* User info */}
+              <div className="flex flex-col flex-1 text-left min-w-0">
                 <div className="flex justify-between items-center w-full">
                   <div className="font-medium truncate">
                     {displayName}
