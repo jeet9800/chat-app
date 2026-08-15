@@ -10,7 +10,10 @@ import {
     addGroupMember,
     leaveGroup,
     updateGroup,
-    reactToMessage
+    reactToMessage,
+    editMessage,
+    deleteMessage,
+    pinMessage
 } from "../controllers/message.controller.js";
 
 const router = express.Router();
@@ -22,6 +25,9 @@ router.post("/send/:id", protectRoute, requireVerification, sendMessage);
 router.post("/start-direct/:contactId", protectRoute, requireVerification, startDirectConversation);
 router.post("/mark-read/:id", protectRoute, requireVerification, markConversationAsRead);
 router.post("/:id/react", protectRoute, requireVerification, reactToMessage);
+router.put("/:id/edit", protectRoute, requireVerification, editMessage);
+router.delete("/:id/delete", protectRoute, requireVerification, deleteMessage);
+router.post("/:id/pin", protectRoute, requireVerification, pinMessage);
 
 router.post("/group/create", protectRoute, requireVerification, createGroup);
 router.post("/group/:id/add", protectRoute, requireVerification, addGroupMember);

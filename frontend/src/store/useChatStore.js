@@ -165,6 +165,59 @@ export const useChatStore = create((set, get) => ({
     }
   },
 
+  editMessage: async (messageId, text) => {
+    try {
+      const res = await axiosInstance.put(`/messages/${messageId}/edit`, { text });
+      const { messages } = get();
+      set({
+        messages: messages.map(msg => 
+          msg._id === messageId ? { ...msg, text: res.data.text, isEdited: true } : msg
+        )
+      });
+      toast.success("Message edited");
+    } catch (error) {
+      toast.error(error.response?.data?.error || "Failed to edit message");
+    }
+  },
+
+  deleteMessage: async (messageId) => {
+    try {
+      await axiosInstance.delete(`/messages/${messageId}/delete`);
+      const { messages } = get();
+      set({
+        messages: messages.filter(msg => msg._id !== messageId)
+      });
+      toast.success("Message deleted");
+    } catch (error) {
+      toast.error(error.response?.data?.error || "Failed to delete message");
+    }
+  },
+
+  pinMessage: async (messageId) => {
+    try {
+      const res = await axiosInstance.post(`/messages/${messageId}/pin`);
+      const { conversations, selectedConversation } = get();
+      
+      // Update conversations list with new pinnedMessageId
+      const updatedConversations = conversations.map(conv => 
+        conv._id === selectedConversation._id 
+          ? { ...conv, pinnedMessageId: res.data.pinnedMessageId } 
+          : conv
+      );
+      
+      set({ 
+        conversations: updatedConversations,
+        selectedConversation: {
+          ...selectedConversation,
+          pinnedMessageId: res.data.pinnedMessageId
+        }
+      });
+      toast.success(res.data.pinnedMessageId ? "Message pinned" : "Message unpinned");
+    } catch (error) {
+      toast.error(error.response?.data?.error || "Failed to pin message");
+    }
+  },
+
   emitTyping: () => {
     const { selectedConversation } = get();
     const socket = useAuthStore.getState().socket;
@@ -258,6 +311,39 @@ export const useChatStore = create((set, get) => ({
         )
       });
     });
+
+    socket.on("messageEdited", (editedMessage) => {
+      const { messages } = get();
+      set({
+        messages: messages.map(msg => 
+          msg._id === editedMessage._id ? editedMessage : msg
+        )
+      });
+    });
+
+    socket.on("messageDeleted", ({ messageId }) => {
+      const { messages } = get();
+      set({
+        messages: messages.filter(msg => msg._id !== messageId)
+      });
+    });
+
+    socket.on("messagePinned", ({ conversationId, pinnedMessageId }) => {
+      const { conversations, selectedConversation } = get();
+      if (selectedConversation?._id === conversationId) {
+        set({
+          selectedConversation: {
+            ...selectedConversation,
+            pinnedMessageId
+          }
+        });
+      }
+      set({
+        conversations: conversations.map(conv => 
+          conv._id === conversationId ? { ...conv, pinnedMessageId } : conv
+        )
+      });
+    });
   },
 
   unsubscribeFromMessages: () => {
@@ -268,6 +354,9 @@ export const useChatStore = create((set, get) => ({
     socket.off("stopTyping");
     socket.off("messagesRead");
     socket.off("messageReaction");
+    socket.off("messageEdited");
+    socket.off("messageDeleted");
+    socket.off("messagePinned");
   },
 
   subscribeToProfileUpdates: () => {

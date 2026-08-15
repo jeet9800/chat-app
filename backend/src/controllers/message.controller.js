@@ -316,6 +316,108 @@ export const reactToMessage = async (req, res) => {
         participants.forEach(p => {
             const receiverSocketId = getReceiverSocketId(p.userId.toString());
             if (receiverSocketId) {
+
+export const createGroup = async (req, res) => {
+    try {
+        const { groupName, memberIds } = req.body;
+        const myId = req.user._id;
+        if (!groupName || !memberIds || memberIds.length === 0) {
+            return res.status(400).json({ error: "Group name and at least one member required" });
+        }
+        
+        const newConv = new Conversation({
+            isGroup: true,
+            groupName,
+            adminId: myId
+        });
+        await newConv.save();
+        
+        const participants = memberIds.map(id => ({ conversationId: newConv._id, userId: id }));
+        participants.push({ conversationId: newConv._id, userId: myId });
+        await ConversationParticipant.insertMany(participants);
+        
+        res.status(201).json({ conversationId: newConv._id });
+    } catch (error) {
+        console.error("Error creating group:", error.message);
+        res.status(500).json({ error: "Internal server error" });
+    }
+};
+
+export const addGroupMember = async (req, res) => {
+    try {
+        const { id: conversationId } = req.params;
+        const { userId } = req.body;
+        
+        const isParticipant = await ConversationParticipant.findOne({ conversationId, userId: req.user._id });
+        if (!isParticipant) return res.status(403).json({ error: "Access denied" });
+        
+        const alreadyIn = await ConversationParticipant.findOne({ conversationId, userId });
+        if (alreadyIn) return res.status(400).json({ error: "User already in group" });
+        
+        await ConversationParticipant.create({ conversationId, userId });
+        res.status(200).json({ message: "User added" });
+    } catch (error) {
+        console.error("Error adding member:", error.message);
+        res.status(500).json({ error: "Internal server error" });
+    }
+};
+
+export const leaveGroup = async (req, res) => {
+    try {
+        const { id: conversationId } = req.params;
+        await ConversationParticipant.deleteOne({ conversationId, userId: req.user._id });
+        res.status(200).json({ message: "Left group" });
+    } catch (error) {
+        console.error("Error leaving group:", error.message);
+        res.status(500).json({ error: "Internal server error" });
+    }
+};
+
+export const updateGroup = async (req, res) => {
+    try {
+        const { id: conversationId } = req.params;
+        const { groupName, groupImage } = req.body;
+        
+        const conv = await Conversation.findById(conversationId);
+        if (!conv) return res.status(404).json({ error: "Group not found" });
+        
+        if (conv.adminId?.toString() !== req.user._id.toString()) {
+            return res.status(403).json({ error: "Only admin can update group" });
+        }
+        
+        if (groupName) conv.groupName = groupName;
+        if (groupImage) conv.groupImage = groupImage; // Would need cloudinary upload normally, assume URL for now
+        await conv.save();
+        
+        res.status(200).json(conv);
+    } catch (error) {
+        console.error("Error updating group:", error.message);
+        res.status(500).json({ error: "Internal server error" });
+    }
+};
+
+export const reactToMessage = async (req, res) => {
+    try {
+        const { id: messageId } = req.params;
+        const { emoji } = req.body;
+        const myId = req.user._id;
+        
+        const msg = await Message.findById(messageId);
+        if (!msg) return res.status(404).json({ error: "Message not found" });
+        
+        const existingReactIndex = msg.reactions.findIndex(r => r.userId.toString() === myId.toString() && r.emoji === emoji);
+        
+        if (existingReactIndex > -1) {
+            msg.reactions.splice(existingReactIndex, 1);
+        } else {
+            msg.reactions.push({ emoji, userId: myId });
+        }
+        await msg.save();
+        
+        const participants = await ConversationParticipant.find({ conversationId: msg.conversationId });
+        participants.forEach(p => {
+            const receiverSocketId = getReceiverSocketId(p.userId.toString());
+            if (receiverSocketId) {
                 io.to(receiverSocketId).emit("messageReaction", { messageId, reactions: msg.reactions });
             }
         });
@@ -327,3 +429,120 @@ export const reactToMessage = async (req, res) => {
     }
 };
 
+export const editMessage = async (req, res) => {
+    try {
+        const { id: messageId } = req.params;
+        const { text } = req.body;
+        const myId = req.user._id;
+
+        const msg = await Message.findById(messageId);
+        if (!msg) return res.status(404).json({ error: "Message not found" });
+
+        if (msg.senderId.toString() !== myId.toString()) {
+            return res.status(403).json({ error: "You can only edit your own messages" });
+        }
+
+        msg.text = text;
+        msg.isEdited = true;
+        await msg.save();
+
+        const participants = await ConversationParticipant.find({ conversationId: msg.conversationId });
+        participants.forEach(p => {
+            const receiverSocketId = getReceiverSocketId(p.userId.toString());
+            if (receiverSocketId) {
+                io.to(receiverSocketId).emit("messageEdited", msg);
+            }
+        });
+
+        res.status(200).json(msg);
+    } catch (error) {
+        console.error("Error editing message:", error.message);
+        res.status(500).json({ error: "Internal server error" });
+    }
+};
+
+export const deleteMessage = async (req, res) => {
+    try {
+        const { id: messageId } = req.params;
+        const myId = req.user._id;
+
+        const msg = await Message.findById(messageId);
+        if (!msg) return res.status(404).json({ error: "Message not found" });
+
+        if (msg.senderId.toString() !== myId.toString()) {
+            return res.status(403).json({ error: "You can only delete your own messages" });
+        }
+
+        const conversationId = msg.conversationId;
+        await Message.findByIdAndDelete(messageId);
+
+        // Check if it was pinned and remove pin
+        const conv = await Conversation.findById(conversationId);
+        if (conv.pinnedMessageId?.toString() === messageId.toString()) {
+            conv.pinnedMessageId = null;
+            await conv.save();
+            // Emit unpin event
+            const participants = await ConversationParticipant.find({ conversationId });
+            participants.forEach(p => {
+                const receiverSocketId = getReceiverSocketId(p.userId.toString());
+                if (receiverSocketId) {
+                    io.to(receiverSocketId).emit("messagePinned", { conversationId, pinnedMessageId: null });
+                }
+            });
+        }
+
+        const participants = await ConversationParticipant.find({ conversationId });
+        participants.forEach(p => {
+            const receiverSocketId = getReceiverSocketId(p.userId.toString());
+            if (receiverSocketId) {
+                io.to(receiverSocketId).emit("messageDeleted", { messageId, conversationId });
+            }
+        });
+
+        res.status(200).json({ message: "Message deleted" });
+    } catch (error) {
+        console.error("Error deleting message:", error.message);
+        res.status(500).json({ error: "Internal server error" });
+    }
+};
+
+export const pinMessage = async (req, res) => {
+    try {
+        const { id: messageId } = req.params;
+        const myId = req.user._id;
+
+        const msg = await Message.findById(messageId);
+        if (!msg) return res.status(404).json({ error: "Message not found" });
+
+        const conversationId = msg.conversationId;
+        
+        // Verify user is participant
+        const isParticipant = await ConversationParticipant.findOne({ conversationId, userId: myId });
+        if (!isParticipant) {
+            return res.status(403).json({ error: "Access denied" });
+        }
+
+        const conv = await Conversation.findById(conversationId);
+        
+        // Toggle pin (unpin if already pinned)
+        const isAlreadyPinned = conv.pinnedMessageId?.toString() === messageId.toString();
+        conv.pinnedMessageId = isAlreadyPinned ? null : messageId;
+        await conv.save();
+
+        const participants = await ConversationParticipant.find({ conversationId });
+        participants.forEach(p => {
+            const receiverSocketId = getReceiverSocketId(p.userId.toString());
+            if (receiverSocketId) {
+                io.to(receiverSocketId).emit("messagePinned", { 
+                    conversationId, 
+                    pinnedMessageId: conv.pinnedMessageId 
+                });
+            }
+        });
+
+        res.status(200).json({ pinnedMessageId: conv.pinnedMessageId });
+    } catch (error) {
+        console.error("Error pinning message:", error.message);
+        res.status(500).json({ error: "Internal server error" });
+    }
+};

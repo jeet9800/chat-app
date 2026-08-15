@@ -16,6 +16,10 @@ const messageSchema = new mongoose.Schema(
         text: {
             type: String,
         },
+        isEdited: {
+            type: Boolean,
+            default: false,
+        },
         image: {
             type: String,
         },
