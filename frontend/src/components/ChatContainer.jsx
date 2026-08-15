@@ -20,7 +20,6 @@ const ChatContainer = () => {
     reactToMessage,
     editMessage,
     deleteMessage,
-    pinMessage,
   } = useChatStore();
   const [activeReactionMessageId, setActiveReactionMessageId] = useState(null);
   const [activeMenuMessageId, setActiveMenuMessageId] = useState(null);
@@ -78,35 +77,12 @@ const ChatContainer = () => {
 
   const selectedUser = selectedConversation?.user;
   const isGroup = selectedConversation?.isGroup;
-  const pinnedMessage = messages.find(m => m._id === selectedConversation?.pinnedMessageId);
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden bg-base-200">
       <ChatHeader />
 
-      {/* Pinned Message Banner */}
-      {pinnedMessage && (
-        <div 
-          className="bg-base-300 border-b border-base-100 p-2 px-4 flex items-center justify-between cursor-pointer hover:bg-base-200 transition-colors z-10 shadow-sm"
-          onClick={() => scrollToMessage(pinnedMessage._id)}
-        >
-          <div className="flex items-center gap-2 overflow-hidden">
-            <Pin size={16} className="text-primary flex-shrink-0" />
-            <div className="flex flex-col overflow-hidden">
-              <span className="text-xs text-primary font-semibold">Pinned Message</span>
-              <span className="text-sm truncate opacity-80">{pinnedMessage.text || "Image"}</span>
-            </div>
-          </div>
-          <button 
-            onClick={(e) => { e.stopPropagation(); pinMessage(pinnedMessage._id); }}
-            className="btn btn-ghost btn-xs btn-circle"
-          >
-            <X size={14} />
-          </button>
-        </div>
-      )}
-
-      <div className="flex-1 overflow-y-auto p-4 space-y-2">
+      <div className="flex-1 overflow-y-auto p-4 space-y-4">
         {messages.map((message) => {
           const isMine = message.senderId === authUser._id;
           const sender = isMine ? authUser : selectedConversation.participants?.find(p => p._id === message.senderId) || selectedUser;
@@ -153,7 +129,6 @@ const ChatContainer = () => {
                   </div>
                   <ul tabIndex={0} className="dropdown-content z-[100] menu p-2 shadow bg-base-100 text-base-content rounded-box w-40">
                     <li><button onClick={() => handleCopy(message.text)}><Copy size={14}/> Copy</button></li>
-                    <li><button onClick={() => pinMessage(message._id)}><Pin size={14}/> {selectedConversation.pinnedMessageId === message._id ? 'Unpin' : 'Pin'}</button></li>
                     {isMine && (
                       <>
                         <li><button onClick={() => {

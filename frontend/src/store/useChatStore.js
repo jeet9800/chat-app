@@ -195,26 +195,60 @@ export const useChatStore = create((set, get) => ({
 
   pinMessage: async (messageId) => {
     try {
-      const res = await axiosInstance.post(`/messages/${messageId}/pin`);
-      const { conversations, selectedConversation } = get();
+  pinConversation: async (conversationId) => {
+    try {
+      const res = await axiosInstance.post(`/messages/conversation/${conversationId}/pin`);
+      const { isPinned } = res.data;
       
-      // Update conversations list with new pinnedMessageId
-      const updatedConversations = conversations.map(conv => 
-        conv._id === selectedConversation._id 
-          ? { ...conv, pinnedMessageId: res.data.pinnedMessageId } 
-          : conv
-      );
-      
-      set({ 
-        conversations: updatedConversations,
-        selectedConversation: {
-          ...selectedConversation,
-          pinnedMessageId: res.data.pinnedMessageId
-        }
+      set(state => {
+        const updatedConversations = state.conversations.map(c => 
+          c._id === conversationId ? { ...c, isPinned } : c
+        );
+        
+        // Resort: pinned first, then recent
+        updatedConversations.sort((a, b) => {
+            if (a.isPinned && !b.isPinned) return -1;
+            if (!a.isPinned && b.isPinned) return 1;
+            return new Date(b.lastMessageAt) - new Date(a.lastMessageAt);
+        });
+
+        return { conversations: updatedConversations };
       });
-      toast.success(res.data.pinnedMessageId ? "Message pinned" : "Message unpinned");
+      
+      toast.success(isPinned ? "Chat pinned" : "Chat unpinned");
     } catch (error) {
-      toast.error(error.response?.data?.error || "Failed to pin message");
+      toast.error(error.response?.data?.error || "Failed to pin chat");
+    }
+  },
+
+  renameConversation: async (conversationId, contactAlias) => {
+    try {
+      const res = await axiosInstance.put(`/messages/conversation/${conversationId}/rename`, { contactAlias });
+      set(state => ({
+        conversations: state.conversations.map(c => 
+          c._id === conversationId ? { ...c, contactAlias: res.data.contactAlias } : c
+        )
+      }));
+      toast.success("Contact renamed");
+    } catch (error) {
+      toast.error(error.response?.data?.error || "Failed to rename contact");
+    }
+  },
+
+  deleteConversation: async (conversationId) => {
+    try {
+      await axiosInstance.delete(`/messages/conversation/${conversationId}`);
+      set(state => {
+        const remaining = state.conversations.filter(c => c._id !== conversationId);
+        return { 
+          conversations: remaining,
+          selectedConversation: state.selectedConversation?._id === conversationId ? null : state.selectedConversation,
+          messages: state.selectedConversation?._id === conversationId ? [] : state.messages
+        };
+      });
+      toast.success("Chat deleted");
+    } catch (error) {
+      toast.error(error.response?.data?.error || "Failed to delete chat");
     }
   },
 
@@ -327,23 +361,6 @@ export const useChatStore = create((set, get) => ({
         messages: messages.filter(msg => msg._id !== messageId)
       });
     });
-
-    socket.on("messagePinned", ({ conversationId, pinnedMessageId }) => {
-      const { conversations, selectedConversation } = get();
-      if (selectedConversation?._id === conversationId) {
-        set({
-          selectedConversation: {
-            ...selectedConversation,
-            pinnedMessageId
-          }
-        });
-      }
-      set({
-        conversations: conversations.map(conv => 
-          conv._id === conversationId ? { ...conv, pinnedMessageId } : conv
-        )
-      });
-    });
   },
 
   unsubscribeFromMessages: () => {
@@ -356,7 +373,6 @@ export const useChatStore = create((set, get) => ({
     socket.off("messageReaction");
     socket.off("messageEdited");
     socket.off("messageDeleted");
-    socket.off("messagePinned");
   },
 
   subscribeToProfileUpdates: () => {

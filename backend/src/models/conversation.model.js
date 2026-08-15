@@ -10,10 +10,6 @@ const conversationSchema = new mongoose.Schema(
             type: Date,
             default: Date.now,
         },
-        pinnedMessageId: {
-            type: mongoose.Schema.Types.ObjectId,
-            ref: "Message",
-        },
         groupName: {
             type: String,
         },

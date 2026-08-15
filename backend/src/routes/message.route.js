@@ -13,7 +13,9 @@ import {
     reactToMessage,
     editMessage,
     deleteMessage,
-    pinMessage
+    pinConversation,
+    renameConversation,
+    deleteConversation
 } from "../controllers/message.controller.js";
 
 const router = express.Router();
@@ -27,7 +29,10 @@ router.post("/mark-read/:id", protectRoute, requireVerification, markConversatio
 router.post("/:id/react", protectRoute, requireVerification, reactToMessage);
 router.put("/:id/edit", protectRoute, requireVerification, editMessage);
 router.delete("/:id/delete", protectRoute, requireVerification, deleteMessage);
-router.post("/:id/pin", protectRoute, requireVerification, pinMessage);
+
+router.post("/conversation/:id/pin", protectRoute, requireVerification, pinConversation);
+router.put("/conversation/:id/rename", protectRoute, requireVerification, renameConversation);
+router.delete("/conversation/:id", protectRoute, requireVerification, deleteConversation);
 
 router.post("/group/create", protectRoute, requireVerification, createGroup);
 router.post("/group/:id/add", protectRoute, requireVerification, addGroupMember);

@@ -12,7 +12,8 @@ const ChatHeader = () => {
   const selectedUser = isGroup ? null : selectedConversation.participants?.[0] || selectedConversation.user;
 
   // For 1on1, we might not have selectedUser if we just selected a conv, wait:
-  const displayName = isGroup ? selectedConversation.groupName : (selectedUser?.fullName || selectedUser?.fullname);
+  const rawName = isGroup ? selectedConversation.groupName : (selectedUser?.fullName || selectedUser?.fullname);
+  const displayName = selectedConversation.contactAlias ? selectedConversation.contactAlias : rawName;
   const displayImage = isGroup ? selectedConversation.groupImage : selectedUser?.profilePic;
 
   const typingArray = typingUsers[selectedConversation._id] || [];

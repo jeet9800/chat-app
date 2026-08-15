@@ -33,11 +33,17 @@ export const getConversations = async (req, res) => {
                 lastMessageAt: conv.lastMessageAt,
                 participants: otherParticipants, // for a 1on1 this is a single user array
                 unreadCount: myP.unreadCount,
+                isPinned: myP.isPinned,
+                contactAlias: myP.contactAlias,
             };
         });
 
-        // Sort by most recently active and take top 50
-        conversationsData.sort((a, b) => b.lastMessageAt - a.lastMessageAt);
+        // Sort by pinned first, then most recently active
+        conversationsData.sort((a, b) => {
+            if (a.isPinned && !b.isPinned) return -1;
+            if (!a.isPinned && b.isPinned) return 1;
+            return b.lastMessageAt - a.lastMessageAt;
+        });
         const limitedConversations = conversationsData.slice(0, 50);
 
         res.status(200).json(limitedConversations);
@@ -506,43 +512,65 @@ export const deleteMessage = async (req, res) => {
     }
 };
 
-export const pinMessage = async (req, res) => {
+export const pinConversation = async (req, res) => {
     try {
-        const { id: messageId } = req.params;
+        const { id: conversationId } = req.params;
         const myId = req.user._id;
 
-        const msg = await Message.findById(messageId);
-        if (!msg) return res.status(404).json({ error: "Message not found" });
-
-        const conversationId = msg.conversationId;
-        
-        // Verify user is participant
-        const isParticipant = await ConversationParticipant.findOne({ conversationId, userId: myId });
-        if (!isParticipant) {
+        const participant = await ConversationParticipant.findOne({ conversationId, userId: myId });
+        if (!participant) {
             return res.status(403).json({ error: "Access denied" });
         }
 
-        const conv = await Conversation.findById(conversationId);
-        
-        // Toggle pin (unpin if already pinned)
-        const isAlreadyPinned = conv.pinnedMessageId?.toString() === messageId.toString();
-        conv.pinnedMessageId = isAlreadyPinned ? null : messageId;
-        await conv.save();
+        participant.isPinned = !participant.isPinned;
+        await participant.save();
 
-        const participants = await ConversationParticipant.find({ conversationId });
-        participants.forEach(p => {
-            const receiverSocketId = getReceiverSocketId(p.userId.toString());
-            if (receiverSocketId) {
-                io.to(receiverSocketId).emit("messagePinned", { 
-                    conversationId, 
-                    pinnedMessageId: conv.pinnedMessageId 
-                });
-            }
-        });
-
-        res.status(200).json({ pinnedMessageId: conv.pinnedMessageId });
+        res.status(200).json({ isPinned: participant.isPinned });
     } catch (error) {
-        console.error("Error pinning message:", error.message);
+        console.error("Error pinning conversation:", error.message);
+        res.status(500).json({ error: "Internal server error" });
+    }
+};
+
+export const renameConversation = async (req, res) => {
+    try {
+        const { id: conversationId } = req.params;
+        const { contactAlias } = req.body;
+        const myId = req.user._id;
+
+        const participant = await ConversationParticipant.findOne({ conversationId, userId: myId });
+        if (!participant) {
+            return res.status(403).json({ error: "Access denied" });
+        }
+
+        participant.contactAlias = contactAlias || "";
+        await participant.save();
+
+        res.status(200).json({ contactAlias: participant.contactAlias });
+    } catch (error) {
+        console.error("Error renaming conversation:", error.message);
+        res.status(500).json({ error: "Internal server error" });
+    }
+};
+
+export const deleteConversation = async (req, res) => {
+    try {
+        const { id: conversationId } = req.params;
+        const myId = req.user._id;
+
+        const participant = await ConversationParticipant.findOne({ conversationId, userId: myId });
+        if (!participant) {
+            return res.status(403).json({ error: "Access denied" });
+        }
+
+        // Just delete the participant record to hide it from this user's sidebar.
+        // The messages still exist, and if the other user sends a message, they might be re-added,
+        // but for now this effectively "deletes" the conversation for this user.
+        await ConversationParticipant.deleteOne({ _id: participant._id });
+
+        res.status(200).json({ message: "Conversation deleted" });
+    } catch (error) {
+        console.error("Error deleting conversation:", error.message);
         res.status(500).json({ error: "Internal server error" });
     }
 };
