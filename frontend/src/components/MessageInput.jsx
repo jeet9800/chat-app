@@ -83,7 +83,10 @@ const MessageInput = () => {
         const reader = new FileReader();
         reader.readAsDataURL(audioBlob);
         reader.onloadend = () => {
-          setRecordedAudio(reader.result);
+          let base64Audio = reader.result;
+          // Remove codecs from base64 data URI to prevent Cloudinary upload errors
+          base64Audio = base64Audio.replace(/; *codecs=[^;]*/g, "");
+          setRecordedAudio(base64Audio);
         };
         stream.getTracks().forEach(track => track.stop());
       };
@@ -234,10 +237,10 @@ const MessageInput = () => {
               </button>
             </>
           ) : (
-            <div className="flex-1 flex items-center justify-between px-4 py-2">
-              <div className="flex items-center gap-3 text-red-500 animate-pulse">
+            <div className="flex-1 flex items-center justify-between px-4 py-2 bg-base-200 w-full rounded-2xl h-[40px] sm:h-[48px]">
+              <div className="flex items-center gap-3 text-red-500 animate-pulse font-bold">
                 <Mic size={20} />
-                <span className="font-mono">{formatDuration(recordingDuration)}</span>
+                <span className="font-mono text-lg">{formatDuration(recordingDuration)}</span>
               </div>
               <button type="button" onClick={cancelRecording} className="text-zinc-400 text-sm font-medium hover:text-zinc-200">
                 Cancel
