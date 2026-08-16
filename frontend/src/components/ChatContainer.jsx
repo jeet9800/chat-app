@@ -150,6 +150,12 @@ const ChatContainer = () => {
                 />
               )}
               
+              {message.audio && (
+                <div className="mb-2 mt-2">
+                  <audio src={message.audio} controls className="h-10 max-w-[200px] sm:max-w-[250px] bg-transparent" />
+                </div>
+              )}
+              
               {editingMessageId === message._id ? (
                 <form onSubmit={(e) => handleEditSubmit(e, message._id)} className="mt-2 mb-1 flex items-center gap-2">
                   <input 

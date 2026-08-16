@@ -70,17 +70,19 @@ const Sidebar = () => {
         </div>
         
         {/* Contact Discovery */}
-        <form onSubmit={handleAddContact} className="flex items-center gap-2 mb-3">
-          <input 
-            type="email" 
-            placeholder="Add user by email..." 
-            className="input input-bordered input-sm w-full" 
-            value={searchEmail}
-            onChange={(e) => setSearchEmail(e.target.value)}
-          />
-          <button type="submit" className="btn btn-sm btn-square btn-primary" disabled={isSearching}>
-            <UserPlus size={16} />
-          </button>
+        <form onSubmit={handleAddContact} className="flex items-center mb-3">
+          <div className="join w-full">
+            <input 
+              type="email" 
+              placeholder="Add user by email..." 
+              className="input input-bordered input-sm join-item w-full bg-base-200 focus:outline-none" 
+              value={searchEmail}
+              onChange={(e) => setSearchEmail(e.target.value)}
+            />
+            <button type="submit" className="btn btn-sm btn-primary join-item" disabled={isSearching}>
+              <UserPlus size={16} />
+            </button>
+          </div>
         </form>
 
         {/* Online filter toggle */}
@@ -112,9 +114,9 @@ const Sidebar = () => {
             <button
               key={conv._id}
               className={`
-                w-full p-3 flex items-center gap-3
-                hover:bg-base-300 transition-colors relative group
-                ${selectedConversation?._id === conv._id ? "bg-base-300 ring-1 ring-base-300" : ""}
+                w-full py-2 px-3 flex items-center gap-3
+                hover:bg-base-300 transition-colors relative group border-b border-base-200/50 last:border-0
+                ${selectedConversation?._id === conv._id ? "bg-base-300" : ""}
               `}
             >
               <div 
@@ -132,10 +134,10 @@ const Sidebar = () => {
                   <img
                     src={displayImage}
                     alt={displayName}
-                    className="size-12 object-cover rounded-full"
+                    className="size-10 object-cover rounded-full"
                   />
                 ) : (
-                  <div className="size-12 rounded-full bg-base-300 flex items-center justify-center text-xl font-medium text-base-content">
+                  <div className="size-10 rounded-full bg-base-300 flex items-center justify-center text-lg font-medium text-base-content">
                     {(displayName || "?").charAt(0).toUpperCase()}
                   </div>
                 )}
