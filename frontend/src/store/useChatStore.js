@@ -193,8 +193,6 @@ export const useChatStore = create((set, get) => ({
     }
   },
 
-  pinMessage: async (messageId) => {
-    try {
   pinConversation: async (conversationId) => {
     try {
       const res = await axiosInstance.post(`/messages/conversation/${conversationId}/pin`);
