@@ -77,7 +77,9 @@ const MessageInput = () => {
       };
 
       mediaRecorder.onstop = () => {
-        const audioBlob = new Blob(audioChunksRef.current, { type: "audio/webm" });
+        if (audioChunksRef.current.length === 0) return;
+        const mimeType = mediaRecorderRef.current.mimeType || "audio/webm";
+        const audioBlob = new Blob(audioChunksRef.current, { type: mimeType });
         const reader = new FileReader();
         reader.readAsDataURL(audioBlob);
         reader.onloadend = () => {
@@ -103,6 +105,7 @@ const MessageInput = () => {
       mediaRecorderRef.current.stop();
       setIsRecording(false);
       clearInterval(timerIntervalRef.current);
+      // If it was too short (less than 1 sec), we might want to cancel it, but let's allow it for now.
     }
   };
 
@@ -254,11 +257,8 @@ const MessageInput = () => {
         ) : (
           <button
             type="button"
-            className={`btn btn-circle mb-1 ${isRecording ? "btn-error" : "btn-primary"}`}
-            onMouseDown={isRecording ? stopRecording : startRecording}
-            onMouseUp={stopRecording}
-            onTouchStart={isRecording ? stopRecording : startRecording}
-            onTouchEnd={stopRecording}
+            className={`btn btn-circle mb-1 ${isRecording ? "btn-error animate-pulse" : "btn-primary"}`}
+            onClick={isRecording ? stopRecording : startRecording}
           >
             {isRecording ? <Square size={20} /> : <Mic size={20} />}
           </button>
